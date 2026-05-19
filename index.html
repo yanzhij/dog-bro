@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>身份验证</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    min-height: 100vh;
+    background: #f5f5f5;
+  }
+
+  .page { display: none; }
+  .page.active { display: flex; }
+
+  /* ============================================== */
+  /*  首页 — 伪装成普通验证页，极简                */
+  /* ============================================== */
+  #page-input {
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #fafafa 0%, #f0f0f0 100%);
+  }
+
+  .input-card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 50px 40px;
+    text-align: center;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.06);
+    max-width: 400px;
+    width: 90%;
+  }
+
+  .input-card .shield-icon {
+    font-size: 2.5rem;
+    margin-bottom: 16px;
+  }
+
+  .input-card h2 {
+    font-size: 1.1rem;
+    color: #333;
+    font-weight: 500;
+    margin-bottom: 24px;
+  }
+
+  .input-card input {
+    width: 100%;
+    padding: 14px 20px;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    font-size: 1rem;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.3s;
+  }
+  .input-card input:focus {
+    border-color: #4a90d9;
+  }
+  .input-card input::placeholder {
+    color: #bbb;
+  }
+
+  .input-card button {
+    margin-top: 16px;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: #4a90d9;
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: background 0.3s;
+  }
+  .input-card button:hover {
+    background: #3a7bc8;
+  }
+
+  .input-card .hint {
+    margin-top: 12px;
+    font-size: 0.75rem;
+    color: #bbb;
+  }
+
+  /* ============================================== */
+  /*  结果页 — 此处开始炸裂                        */
+  /* ============================================== */
+  #page-result {
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #3d0f00 0%, #0d0000 70%);
+    position: relative;
+    overflow: hidden;
+    padding: 20px;
+  }
+
+  /* 从天而降的 emoji 雨 */
+  .emoji-rain {
+    position: fixed;
+    font-size: 2rem;
+    animation: emojiFall linear forwards;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  @keyframes emojiFall {
+    0%   { transform: translateY(-120px) rotate(0deg); opacity: 1; }
+    80%  { opacity: 1; }
+    100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* 金光旋转 */
+  .spin-ring {
+    position: absolute;
+    border: 2px solid rgba(255,215,0,0.2);
+    border-radius: 50%;
+    animation: ringSpin 8s linear infinite;
+    pointer-events: none;
+  }
+  .spin-ring:nth-child(1) { width: 700px; height: 700px; }
+  .spin-ring:nth-child(2) { width: 550px; height: 550px; animation-duration: 5s; animation-direction: reverse; }
+  .spin-ring:nth-child(3) { width: 400px; height: 400px; animation-duration: 3.5s; }
+
+  @keyframes ringSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  /* 中央卡片 */
+  .result-card {
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(135deg, #2a0c00, #4a1400);
+    border: 3px solid #ffd700;
+    border-radius: 20px;
+    padding: 36px 28px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+    box-shadow:
+      0 0 40px rgba(255,215,0,0.4),
+      0 0 100px rgba(255,80,0,0.2);
+    animation: cardSmash 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  @keyframes cardSmash {
+    0%   { transform: scale(0.1) rotate(-30deg); opacity: 0; }
+    50%  { transform: scale(1.1) rotate(5deg); opacity: 1; }
+    70%  { transform: scale(0.95) rotate(-2deg); }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .result-card .big-emoji {
+    font-size: 3.5rem;
+    animation: emojiBounce 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes emojiBounce {
+    from { transform: translateY(0) scale(1); }
+    to   { transform: translateY(-14px) scale(1.15); }
+  }
+
+  .result-card h1 {
+    font-size: 1.8rem;
+    color: #ffd700;
+    text-shadow: 0 0 30px rgba(255,215,0,0.7);
+    line-height: 2;
+    margin: 10px 0;
+  }
+
+  .result-card .name-glow {
+    font-size: 2.4rem;
+    color: #ff6b00;
+    font-weight: bold;
+    text-shadow: 0 0 30px rgba(255,107,0,0.9), 0 0 60px rgba(255,215,0,0.5);
+    animation: glowPulse 1s ease-in-out infinite alternate;
+  }
+
+  @keyframes glowPulse {
+    from { text-shadow: 0 0 20px rgba(255,107,0,0.7); }
+    to   { text-shadow: 0 0 50px rgba(255,215,0,1), 0 0 80px rgba(255,80,0,0.8); }
+  }
+
+  .result-card .count-num {
+    font-size: 3.5rem;
+    color: #ff2d2d;
+    font-weight: bold;
+    text-shadow: 0 0 30px rgba(255,45,45,0.8);
+    animation: pulseBig 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes pulseBig {
+    from { transform: scale(1); }
+    to   { transform: scale(1.2); }
+  }
+
+  .cert-line {
+    margin-top: 16px;
+    padding: 8px 20px;
+    border: 2px dashed rgba(255,215,0,0.5);
+    border-radius: 8px;
+    color: #ff9d5c;
+    font-size: 0.75rem;
+    display: inline-block;
+  }
+
+  /* ==================== 狗 ==================== */
+  .dog-area {
+    position: relative;
+    z-index: 1;
+    margin: 10px 0 0;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .dog-area .tap-hint {
+    color: rgba(255,255,255,0.35);
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+  }
+
+  /* --- CSS 狗组件 --- */
+  .doge {
+    position: relative;
+    width: 130px;
+    height: 140px;
+    margin: 0 auto;
+    transition: transform 0.1s;
+  }
+
+  /* 身体 */
+  .doge-body {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 64px;
+    height: 48px;
+    background: linear-gradient(180deg, #f0b840 0%, #d49520 100%);
+    border-radius: 50% 50% 42% 42%;
+    z-index: 1;
+  }
+
+  /* 腿 ×4 */
+  .doge-leg {
+    position: absolute;
+    bottom: 4px;
+    width: 14px;
+    height: 22px;
+    background: #c08018;
+    border-radius: 0 0 40% 40%;
+    z-index: 0;
+  }
+  .doge-leg.l1 { left: 28px; }
+  .doge-leg.l2 { left: 44px; }
+  .doge-leg.l3 { right: 28px; }
+  .doge-leg.l4 { right: 44px; }
+
+  /* 头 */
+  .doge-head {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 64px;
+    height: 56px;
+    background: linear-gradient(180deg, #f0b840 0%, #e0a530 100%);
+    border-radius: 48% 48% 38% 38%;
+    z-index: 2;
+  }
+
+  /* 耳朵 */
+  .doge-ear {
+    position: absolute;
+    top: -6px;
+    width: 22px;
+    height: 32px;
+    background: #b87818;
+    border-radius: 50% 50% 30% 30%;
+    z-index: 1;
+  }
+  .doge-ear.l { left: 4px; transform: rotate(-18deg); }
+  .doge-ear.r { right: 4px; transform: rotate(18deg); }
+
+  /* 眼 */
+  .doge-eye {
+    position: absolute;
+    top: 18px;
+    width: 12px;
+    height: 13px;
+    background: #fff;
+    border-radius: 50%;
+    z-index: 3;
+  }
+  .doge-eye.l { left: 14px; }
+  .doge-eye.r { right: 14px; }
+  .doge-eye::after {
+    content: '';
+    position: absolute;
+    width: 6px; height: 6px;
+    background: #111;
+    border-radius: 50%;
+    top: 4px; left: 3px;
+  }
+
+  /* 鼻子 */
+  .doge-nose {
+    position: absolute;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 15px; height: 10px;
+    background: #2a1a08;
+    border-radius: 50%;
+    z-index: 3;
+  }
+
+  /* 嘴 */
+  .doge-mouth {
+    position: absolute;
+    top: 38px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 26px; height: 10px;
+    border-bottom: 3px solid #2a1a08;
+    border-radius: 0 0 50% 50%;
+    z-index: 3;
+    transition: height 0.1s;
+  }
+
+  /* 舌头 — 平时缩着，叫的时候伸出来 */
+  .doge-tongue {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 12px;
+    height: 0;
+    background: #ff5c72;
+    border-radius: 0 0 6px 6px;
+    z-index: 4;
+    transition: height 0.08s;
+  }
+
+  /* 尾巴 */
+  .doge-tail {
+    position: absolute;
+    bottom: 42px;
+    right: 16px;
+    width: 22px; height: 10px;
+    background: #c08018;
+    border-radius: 0 50% 50% 0;
+    transform-origin: left center;
+    z-index: 0;
+    animation: tailWag 0.25s ease-in-out infinite alternate;
+  }
+
+  @keyframes tailWag {
+    from { transform: rotate(-25deg); }
+    to   { transform: rotate(25deg); }
+  }
+
+  /* 狗整体动画状态 */
+  /* 待机 — 呼吸式微微浮动 */
+  .doge.idle {
+    animation: dogIdle 2.5s ease-in-out infinite;
+  }
+
+  @keyframes dogIdle {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+  }
+
+  /* 叫 — 猛跳 + 缩放 */
+  .doge.bark {
+    animation: dogBark 0.35s ease-in-out 3;
+  }
+
+  @keyframes dogBark {
+    0%   { transform: translateY(0) scale(1, 1); }
+    30%  { transform: translateY(-30px) scale(1.1, 0.9); }
+    60%  { transform: translateY(-12px) scale(0.95, 1.05); }
+    100% { transform: translateY(0) scale(1, 1); }
+  }
+
+  /* 叫的时候伸舌头 + 张嘴 */
+  .doge.bark .doge-mouth {
+    height: 16px;
+  }
+  .doge.bark .doge-tongue {
+    height: 12px;
+  }
+
+  /* 惊吓版本 — 整只狗弹飞 */
+  .doge.shock {
+    animation: dogShock 0.6s ease-out;
+  }
+
+  @keyframes dogShock {
+    0%   { transform: translateY(0) scale(1); }
+    20%  { transform: translateY(-60px) scale(0.7, 1.3); }
+    40%  { transform: translateY(-30px) scale(1.2, 0.8) rotate(10deg); }
+    60%  { transform: translateY(-50px) scale(0.8, 1.2) rotate(-10deg); }
+    80%  { transform: translateY(-10px) scale(1.05, 0.95) rotate(3deg); }
+    100% { transform: translateY(0) scale(1) rotate(0deg); }
+  }
+
+  /* 返回按钮 */
+  .btn-back {
+    position: relative;
+    z-index: 1;
+    margin-top: 18px;
+    padding: 10px 32px;
+    border: 2px solid rgba(255,215,0,0.5);
+    border-radius: 50px;
+    background: transparent;
+    color: rgba(255,215,0,0.7);
+    font-size: 0.9rem;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.3s;
+  }
+  .btn-back:hover {
+    background: rgba(255,215,0,0.1);
+    color: #ffd700;
+    border-color: #ffd700;
+  }
+
+  @media (max-width: 480px) {
+    .result-card h1 { font-size: 1.3rem; }
+    .result-card .name-glow { font-size: 1.8rem; }
+    .result-card .count-num { font-size: 2.5rem; }
+    .doge { transform: scale(0.75); }
+    .doge.bark { animation: none; } /* 小屏不缩放动画，用 JS 模拟 */
+    .doge.shock { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== 输入页（伪装） ==================== -->
+<div class="page active" id="page-input">
+  <div class="input-card">
+    <div class="shield-icon">🛡️</div>
+    <h2>请输入名字：</h2>
+    <input type="text" id="nameInput" placeholder="输入您的名字..." maxlength="20" autocomplete="off">
+    <button id="submitBtn">确 定</button>
+    <p class="hint">安全连接 · 信息加密</p>
+  </div>
+</div>
+
+<!-- ==================== 结果页（炸裂） ==================== -->
+<div class="page" id="page-result">
+  <div class="spin-ring"></div>
+  <div class="spin-ring"></div>
+  <div class="spin-ring"></div>
+
+  <!-- 狗 -->
+  <div class="dog-area" id="dogArea">
+    <p class="tap-hint">👇 戳狗有惊喜 👇</p>
+    <div class="doge idle" id="doge">
+      <div class="doge-ear l"></div>
+      <div class="doge-ear r"></div>
+      <div class="doge-head">
+        <div class="doge-eye l"></div>
+        <div class="doge-eye r"></div>
+        <div class="doge-nose"></div>
+        <div class="doge-mouth">
+          <div class="doge-tongue"></div>
+        </div>
+      </div>
+      <div class="doge-body">
+        <div class="doge-tail"></div>
+      </div>
+      <div class="doge-leg l1"></div>
+      <div class="doge-leg l2"></div>
+      <div class="doge-leg l3"></div>
+      <div class="doge-leg l4"></div>
+    </div>
+  </div>
+
+  <!-- 卡片 -->
+  <div class="result-card">
+    <div class="big-emoji">👑</div>
+    <h1>
+      恭喜 <span class="name-glow" id="displayName"></span><br>
+      正式成为<br>
+      宁浩狗哥的第<br>
+      <span class="count-num" id="displayCount"></span><br>
+      位父亲！！！
+    </h1>
+    <div class="cert-line">
+      🏅 全球父亲联盟认证 · 终身有效 · 不可撤销
+    </div>
+  </div>
+
+  <button class="btn-back" onclick="goBack()">↩ 返回</button>
+</div>
+
+<script>
+// ==================== 狗叫音效（Web Audio） ====================
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function synthBark() {
+  const ctx = getCtx();
+  const t = ctx.currentTime;
+
+  function woof(start, freqHi, freqLo, dur) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(freqHi, start);
+    o.frequency.exponentialRampToValueAtTime(freqLo, start + dur);
+    g.gain.setValueAtTime(0.25, start);
+    g.gain.exponentialRampToValueAtTime(0.01, start + dur + 0.05);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(start); o.stop(start + dur + 0.05);
+  }
+
+  // 两声连吠
+  woof(t,       280, 90, 0.15);
+  woof(t + 0.18, 340, 110, 0.18);
+
+  // 噪音层增加粗糙感
+  const n = ctx.createOscillator();
+  const ng = ctx.createGain();
+  n.type = 'square';
+  n.frequency.setValueAtTime(160, t);
+  n.frequency.setValueAtTime(190, t + 0.06);
+  n.frequency.setValueAtTime(110, t + 0.14);
+  ng.gain.setValueAtTime(0.08, t);
+  ng.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+  n.connect(ng); ng.connect(ctx.destination);
+  n.start(t); n.stop(t + 0.3);
+}
+
+// ==================== 狗动画控制 ====================
+const doge = document.getElementById('doge');
+
+function dogBark() {
+  if (doge.classList.contains('bark')) return;
+  doge.classList.remove('idle', 'shock');
+  doge.classList.add('bark');
+  synthBark();
+  setTimeout(() => {
+    doge.classList.remove('bark');
+    doge.classList.add('idle');
+  }, 1050);
+}
+
+function dogShock() {
+  doge.classList.remove('idle', 'bark');
+  doge.classList.add('shock');
+  synthBark();
+  setTimeout(() => {
+    doge.classList.remove('shock');
+    doge.classList.add('idle');
+  }, 600);
+}
+
+// 点击狗
+document.getElementById('dogArea').addEventListener('click', (e) => {
+  e.stopPropagation();
+  // 随机选一种叫法
+  Math.random() > 0.3 ? dogBark() : dogShock();
+});
+
+// ==================== Emoji 雨 ====================
+const rainEmojis = ['🐕','🐶','👑','🎉','💩','🦴','🐾','🔥','💀','😂','🤡','👻','🍑','🐕‍🦺','🦮'];
+
+function spawnEmojiRain() {
+  const el = document.createElement('span');
+  el.className = 'emoji-rain';
+  el.textContent = rainEmojis[Math.floor(Math.random() * rainEmojis.length)];
+  el.style.left = Math.random() * 100 + '%';
+  el.style.fontSize = (1.2 + Math.random() * 2.5) + 'rem';
+  el.style.animationDuration = (2 + Math.random() * 3) + 's';
+  el.style.animationDelay = '0s';
+  document.getElementById('page-result').appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+let rainInterval = null;
+function startEmojiRain() {
+  stopEmojiRain();
+  rainInterval = setInterval(() => {
+    if (!document.getElementById('page-result').classList.contains('active')) {
+      stopEmojiRain();
+      return;
+    }
+    spawnEmojiRain();
+    spawnEmojiRain();
+  }, 300);
+}
+function stopEmojiRain() {
+  if (rainInterval) { clearInterval(rainInterval); rainInterval = null; }
+}
+
+// ==================== 计数器（从 0 开始） ====================
+const COUNT_KEY = 'nb_dog_father_v2';
+const DONE_KEY  = 'nb_dog_done_v2';
+
+function getCount() {
+  const v = parseInt(localStorage.getItem(COUNT_KEY), 10);
+  return (v >= 0) ? v : 0;
+}
+
+function bumpCount() {
+  if (localStorage.getItem(DONE_KEY)) return getCount();
+  const next = getCount() + 1;
+  localStorage.setItem(COUNT_KEY, next);
+  localStorage.setItem(DONE_KEY, '1');
+  return next;
+}
+
+// ==================== 页面切换 ====================
+function switchTo(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goBack() {
+  stopEmojiRain();
+  switchTo('page-input');
+  document.getElementById('nameInput').value = '';
+  document.getElementById('nameInput').focus();
+}
+
+document.getElementById('submitBtn').addEventListener('click', () => {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) {
+    document.getElementById('nameInput').style.borderColor = '#e74c3c';
+    document.getElementById('nameInput').focus();
+    setTimeout(() => {
+      document.getElementById('nameInput').style.borderColor = '';
+    }, 1200);
+    return;
+  }
+
+  const count = bumpCount();
+  document.getElementById('displayName').textContent = name;
+  document.getElementById('displayCount').textContent = count;
+  switchTo('page-result');
+
+  // 初始狗叫 + 重置动画
+  doge.classList.remove('idle','bark','shock');
+  void doge.offsetWidth;
+  doge.classList.add('idle');
+  setTimeout(() => dogBark(), 400);
+
+  // Emoji 雨
+  startEmojiRain();
+});
+
+// 回车提交
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('submitBtn').click();
+});
+
+// ==================== 初始聚焦 ====================
+document.getElementById('nameInput').focus();
+</script>
+</body>
+</html>
